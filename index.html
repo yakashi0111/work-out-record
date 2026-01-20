@@ -15,34 +15,32 @@ h1 {
   text-align: center;
 }
 
+/* 曜日設定 */
 .week-settings {
-  max-width: 800px;
+  max-width: 900px;
   margin: 0 auto 20px;
   background: white;
   padding: 15px;
   border-radius: 10px;
 }
 
-.week-settings h2 {
-  margin-bottom: 10px;
-}
-
 .week-row {
   display: grid;
-  grid-template-columns: 80px 1fr 80px 80px;
+  grid-template-columns: 60px 1fr;
   gap: 10px;
   margin-bottom: 8px;
 }
 
 .week-row input {
-  padding: 5px;
+  padding: 6px;
 }
 
+/* カレンダー */
 .calendar {
   display: grid;
   grid-template-columns: repeat(7, 1fr);
   gap: 10px;
-  max-width: 1000px;
+  max-width: 1100px;
   margin: 0 auto;
 }
 
@@ -50,7 +48,8 @@ h1 {
   background: white;
   border-radius: 10px;
   padding: 10px;
-  min-height: 140px;
+  min-height: 160px;
+  cursor: pointer;
   box-shadow: 0 0 5px rgba(0,0,0,0.1);
 }
 
@@ -59,9 +58,33 @@ h1 {
   margin-bottom: 5px;
 }
 
-.menu {
-  font-size: 14px;
-  margin-top: 5px;
+.log {
+  font-size: 13px;
+  margin-top: 4px;
+}
+
+/* 入力フォーム */
+#dayForm {
+  display: none;
+  max-width: 400px;
+  margin: 20px auto;
+  background: white;
+  padding: 15px;
+  border-radius: 10px;
+}
+
+#dayForm input, #dayForm button {
+  width: 100%;
+  padding: 8px;
+  margin-top: 8px;
+}
+
+#dayForm button {
+  background: #2196f3;
+  color: white;
+  border: none;
+  cursor: pointer;
+  border-radius: 6px;
 }
 </style>
 </head>
@@ -71,95 +94,124 @@ h1 {
 <h1>筋トレ記録カレンダー</h1>
 
 <div class="week-settings">
-  <h2>曜日ごとのメニュー設定</h2>
-
+  <h2>曜日ごとのメニュー</h2>
   <div id="weekForm"></div>
 </div>
 
 <div class="calendar" id="calendar"></div>
 
-<script>
-const days = ["日", "月", "火", "水", "木", "金", "土"];
-const weekForm = document.getElementById("weekForm");
-const calendar = document.getElementById("calendar");
+<div id="dayForm">
+  <h3 id="formDate"></h3>
+  <input id="menuInput" placeholder="種目">
+  <input id="weight" type="number" placeholder="重量 (kg)">
+  <input id="reps" type="number" placeholder="レップ数">
+  <input id="sets" type="number" placeholder="セット数">
+  <button onclick="addWorkout()">追加</button>
+</div>
 
-// 曜日設定フォーム作成
-days.forEach((day, i) => {
+<script>
+const days = ["日","月","火","水","木","金","土"];
+const calendar = document.getElementById("calendar");
+const weekForm = document.getElementById("weekForm");
+const dayForm = document.getElementById("dayForm");
+const formDate = document.getElementById("formDate");
+
+let selectedDateKey = "";
+
+/* ===== 曜日メニュー設定 ===== */
+days.forEach((d,i)=>{
   const row = document.createElement("div");
   row.className = "week-row";
-
   row.innerHTML = `
-    <div>${day}</div>
-    <input placeholder="メニュー" id="menu-${i}">
-    <input type="number" placeholder="レップ" id="reps-${i}">
-    <input type="number" placeholder="セット" id="sets-${i}">
+    <div>${d}</div>
+    <input id="week-${i}" placeholder="メニュー">
   `;
-
   weekForm.appendChild(row);
 });
 
-// 保存・読み込み
-function saveWeekData() {
+function loadWeekMenu() {
+  const data = JSON.parse(localStorage.getItem("weekMenu")) || {};
+  days.forEach((_,i)=>{
+    document.getElementById(`week-${i}`).value = data[i] || "";
+  });
+}
+
+function saveWeekMenu() {
   const data = {};
-  days.forEach((_, i) => {
-    data[i] = {
-      menu: document.getElementById(`menu-${i}`).value,
-      reps: document.getElementById(`reps-${i}`).value,
-      sets: document.getElementById(`sets-${i}`).value
-    };
+  days.forEach((_,i)=>{
+    data[i] = document.getElementById(`week-${i}`).value;
   });
   localStorage.setItem("weekMenu", JSON.stringify(data));
   createCalendar();
 }
 
-function loadWeekData() {
-  const data = JSON.parse(localStorage.getItem("weekMenu")) || {};
-  days.forEach((_, i) => {
-    if (data[i]) {
-      document.getElementById(`menu-${i}`).value = data[i].menu || "";
-      document.getElementById(`reps-${i}`).value = data[i].reps || "";
-      document.getElementById(`sets-${i}`).value = data[i].sets || "";
-    }
-  });
+weekForm.addEventListener("input", saveWeekMenu);
+
+/* ===== 日付ごとの記録 ===== */
+function openDayForm(year, month, day) {
+  selectedDateKey = `${year}-${month+1}-${day}`;
+  formDate.textContent = selectedDateKey;
+  dayForm.style.display = "block";
+
+  menuInput.value = "";
+  weight.value = "";
+  reps.value = "";
+  sets.value = "";
 }
 
-// 入力されたら自動保存
-weekForm.addEventListener("input", saveWeekData);
+function addWorkout() {
+  const logs = JSON.parse(localStorage.getItem("dailyLog")) || {};
+  if (!logs[selectedDateKey]) logs[selectedDateKey] = [];
 
-// カレンダー生成
+  logs[selectedDateKey].push({
+    menu: menuInput.value,
+    weight: weight.value,
+    reps: reps.value,
+    sets: sets.value
+  });
+
+  localStorage.setItem("dailyLog", JSON.stringify(logs));
+  createCalendar();
+}
+
+/* ===== カレンダー生成 ===== */
 function createCalendar() {
   calendar.innerHTML = "";
 
   const now = new Date();
   const year = now.getFullYear();
   const month = now.getMonth();
-  const lastDay = new Date(year, month + 1, 0).getDate();
-  const weekData = JSON.parse(localStorage.getItem("weekMenu")) || {};
+  const lastDay = new Date(year, month+1, 0).getDate();
 
-  for (let d = 1; d <= lastDay; d++) {
+  const weekMenu = JSON.parse(localStorage.getItem("weekMenu")) || {};
+  const logs = JSON.parse(localStorage.getItem("dailyLog")) || {};
+
+  for (let d=1; d<=lastDay; d++) {
     const date = new Date(year, month, d);
-    const dayOfWeek = date.getDay();
-    const data = weekData[dayOfWeek];
+    const w = date.getDay();
+    const key = `${year}-${month+1}-${d}`;
+    const dayLogs = logs[key] || [];
 
     const div = document.createElement("div");
     div.className = "day";
+    div.onclick = ()=>openDayForm(year, month, d);
 
     div.innerHTML = `
-      <div class="date">${d}（${days[dayOfWeek]}）</div>
-      ${data && data.menu ? `
-        <div class="menu">
-          メニュー：${data.menu}<br>
-          レップ：${data.reps}<br>
-          セット：${data.sets}
+      <div class="date">${d}（${days[w]}）</div>
+      ${weekMenu[w] ? `<div class="log">曜日メニュー：${weekMenu[w]}</div>` : ""}
+      ${dayLogs.map(l=>`
+        <div class="log">
+          ${l.menu}<br>
+          ${l.weight}kg / ${l.reps}回 / ${l.sets}セット
         </div>
-      ` : ""}
+      `).join("")}
     `;
 
     calendar.appendChild(div);
   }
 }
 
-loadWeekData();
+loadWeekMenu();
 createCalendar();
 </script>
 
