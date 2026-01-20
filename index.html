@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<title>筋トレ記録カレンダー</title>
+
+<style>
+body {
+  font-family: Arial, sans-serif;
+  background: #f4f4f4;
+  padding: 20px;
+}
+
+h1 {
+  text-align: center;
+}
+
+.week-settings {
+  max-width: 800px;
+  margin: 0 auto 20px;
+  background: white;
+  padding: 15px;
+  border-radius: 10px;
+}
+
+.week-settings h2 {
+  margin-bottom: 10px;
+}
+
+.week-row {
+  display: grid;
+  grid-template-columns: 80px 1fr 80px 80px;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.week-row input {
+  padding: 5px;
+}
+
+.calendar {
+  display: grid;
+  grid-template-columns: repeat(7, 1fr);
+  gap: 10px;
+  max-width: 1000px;
+  margin: 0 auto;
+}
+
+.day {
+  background: white;
+  border-radius: 10px;
+  padding: 10px;
+  min-height: 140px;
+  box-shadow: 0 0 5px rgba(0,0,0,0.1);
+}
+
+.date {
+  font-weight: bold;
+  margin-bottom: 5px;
+}
+
+.menu {
+  font-size: 14px;
+  margin-top: 5px;
+}
+</style>
+</head>
+
+<body>
+
+<h1>筋トレ記録カレンダー</h1>
+
+<div class="week-settings">
+  <h2>曜日ごとのメニュー設定</h2>
+
+  <div id="weekForm"></div>
+</div>
+
+<div class="calendar" id="calendar"></div>
+
+<script>
+const days = ["日", "月", "火", "水", "木", "金", "土"];
+const weekForm = document.getElementById("weekForm");
+const calendar = document.getElementById("calendar");
+
+// 曜日設定フォーム作成
+days.forEach((day, i) => {
+  const row = document.createElement("div");
+  row.className = "week-row";
+
+  row.innerHTML = `
+    <div>${day}</div>
+    <input placeholder="メニュー" id="menu-${i}">
+    <input type="number" placeholder="レップ" id="reps-${i}">
+    <input type="number" placeholder="セット" id="sets-${i}">
+  `;
+
+  weekForm.appendChild(row);
+});
+
+// 保存・読み込み
+function saveWeekData() {
+  const data = {};
+  days.forEach((_, i) => {
+    data[i] = {
+      menu: document.getElementById(`menu-${i}`).value,
+      reps: document.getElementById(`reps-${i}`).value,
+      sets: document.getElementById(`sets-${i}`).value
+    };
+  });
+  localStorage.setItem("weekMenu", JSON.stringify(data));
+  createCalendar();
+}
+
+function loadWeekData() {
+  const data = JSON.parse(localStorage.getItem("weekMenu")) || {};
+  days.forEach((_, i) => {
+    if (data[i]) {
+      document.getElementById(`menu-${i}`).value = data[i].menu || "";
+      document.getElementById(`reps-${i}`).value = data[i].reps || "";
+      document.getElementById(`sets-${i}`).value = data[i].sets || "";
+    }
+  });
+}
+
+// 入力されたら自動保存
+weekForm.addEventListener("input", saveWeekData);
+
+// カレンダー生成
+function createCalendar() {
+  calendar.innerHTML = "";
+
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = now.getMonth();
+  const lastDay = new Date(year, month + 1, 0).getDate();
+  const weekData = JSON.parse(localStorage.getItem("weekMenu")) || {};
+
+  for (let d = 1; d <= lastDay; d++) {
+    const date = new Date(year, month, d);
+    const dayOfWeek = date.getDay();
+    const data = weekData[dayOfWeek];
+
+    const div = document.createElement("div");
+    div.className = "day";
+
+    div.innerHTML = `
+      <div class="date">${d}（${days[dayOfWeek]}）</div>
+      ${data && data.menu ? `
+        <div class="menu">
+          メニュー：${data.menu}<br>
+          レップ：${data.reps}<br>
+          セット：${data.sets}
+        </div>
+      ` : ""}
+    `;
+
+    calendar.appendChild(div);
+  }
+}
+
+loadWeekData();
+createCalendar();
+</script>
+
+</body>
+</html>
